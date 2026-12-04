@@ -1,1 +1,337 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GK Kesari</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 16px;
+      background: #0f172a;
+      color: #f8fafc;
+    }
+    .container {
+      max-width: 760px;
+      margin: 0 auto;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.5rem;
+      color: #fbbf24;
+    }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    input, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #fff;
+      font-size: 1rem;
+    }
+    button {
+      padding: 10px 14px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.95rem;
+      background: #f59e0b;
+      color: #0f172a;
+      transition: opacity 0.15s ease, transform 0.1s ease;
+    }
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.65; cursor: not-allowed; }
+    button.secondary {
+      background: #334155;
+      color: #f8fafc;
+    }
+    button.speak {
+      background: #0284c7;
+      color: #fff;
+    }
+    .mode-btn {
+      flex: 1 1 140px;
+      background: #0f172a;
+      color: #e2e8f0;
+      border: 1px solid #475569;
+    }
+    .mode-btn.active {
+      background: #f59e0b;
+      color: #0f172a;
+      border-color: #f59e0b;
+    }
+    .option-btn {
+      display: block;
+      width: 100%;
+      text-align: left;
+      margin-bottom: 8px;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #475569;
+    }
+    .option-btn.correct {
+      background: #14532d;
+      border-color: #22c55e;
+    }
+    .option-btn.wrong {
+      background: #7f1d1d;
+      border-color: #ef4444;
+    }
+    .explanation {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 8px;
+      background: #0f172a;
+      border-left: 4px solid #fbbf24;
+      display: none;
+      line-height: 1.5;
+    }
+    .status {
+      font-size: 0.9rem;
+      color: #cbd5e1;
+      margin-top: 6px;
+      min-height: 20px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 0.8rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #334155;
+      color: #fbbf24;
+      margin-bottom: 10px;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>GK Kesari</h1>
+      <div class="row" style="margin:0;">
+        <button class="secondary" onclick="resetHistory()">हिस्ट्री साफ़ करें</button>
+        <button class="secondary" onclick="stopSpeech()">बोलना रोकें</button>
+      </div>
+    </div>
 
+    <!-- FAST MODE BAR -->
+    <div class="card">
+      <div class="badge" id="modeBadge">वर्तमान मोड: सामान्य ज्ञान (GK)</div>
+      <div class="row" style="margin-bottom:0;">
+        <button id="btn-gk" class="mode-btn active" onclick="fastMode('gk', 'सामान्य ज्ञान (GK)')">
+          GK फ़ास्ट मोड
+        </button>
+        <button id="btn-arithmetic" class="mode-btn" onclick="fastMode('arithmetic', 'अंकगणित')">
+          अंकगणित फ़ास्ट मोड
+        </button>
+        <button id="btn-grammar" class="mode-btn" onclick="fastMode('grammar', 'अंग्रेज़ी व्याकरण')">
+          अंग्रेज़ी व्याकरण फ़ास्ट मोड
+        </button>
+      </div>
+    </div>
+
+    <!-- QUIZ SECTION -->
+    <div class="card">
+      <h2 style="margin-top:0; font-size:1.15rem;">नया अभ्यास प्रश्न</h2>
+      <div class="row">
+        <input
+          id="topicInput"
+          type="text"
+          placeholder="कोई खास टॉपिक लिखें (जैसे: प्रतिशत, Tense, भूगोल) या सीधे नया प्रश्न लाएं"
+        />
+      </div>
+      <div class="row">
+        <button id="genBtn" onclick="loadQuestion()">नया प्रश्न लाएं</button>
+        <button class="speak" onclick="speakQuestion()">प्रश्न सुनें</button>
+      </div>
+
+      <div id="questionBox" style="display:none;">
+        <p id="questionText" style="font-size:1.1rem; font-weight:600; line-height:1.45;"></p>
+        <div id="optionsBox"></div>
+        <div id="explanationBox" class="explanation"></div>
+      </div>
+      <div id="qStatus" class="status"></div>
+    </div>
+
+    <!-- OPEN ASK SECTION -->
+    <div class="card">
+      <h2 style="margin-top:0; font-size:1.15rem;">AI शिक्षक से सवाल पूछें</h2>
+      <textarea id="askInput" rows="3" placeholder="अपना सवाल यहाँ लिखें..."></textarea>
+      <div class="row" style="margin-top:10px;">
+        <button id="askBtn" onclick="askAI()">जवाब पाएं</button>
+        <button class="speak" onclick="speakAnswer()">जवाब सुनें</button>
+      </div>
+      <div id="answerBox" class="explanation" style="display:none;"></div>
+      <div id="aStatus" class="status"></div>
+    </div>
+  </div>
+
+  <script>
+    let currentMode = "gk";
+    let currentModeLabel = "सामान्य ज्ञान (GK)";
+    let currentQuiz = null;
+    let lastAnswerText = "";
+
+    function setModeUI(mode, label) {
+      currentMode = mode;
+      currentModeLabel = label;
+      document.getElementById("modeBadge").textContent = `वर्तमान मोड: ${label}`;
+      document.querySelectorAll(".mode-btn").forEach((btn) => btn.classList.remove("active"));
+      const activeBtn = document.getElementById(`btn-${mode}`);
+      if (activeBtn) activeBtn.classList.add("active");
+    }
+
+    async function fastMode(mode, label) {
+      setModeUI(mode, label);
+      await loadQuestion();
+    }
+
+    function speakText(text) {
+      if (!("speechSynthesis" in window) || !text) return;
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = "hi-IN";
+      window.speechSynthesis.speak(utter);
+    }
+
+    function stopSpeech() {
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    }
+
+    async function loadQuestion() {
+      const topic = document.getElementById("topicInput").value.trim();
+      const status = document.getElementById("qStatus");
+      const expBox = document.getElementById("explanationBox");
+      const genBtn = document.getElementById("genBtn");
+
+      expBox.style.display = "none";
+      genBtn.disabled = true;
+      status.textContent = `${currentModeLabel} का नया प्रश्न बन रहा है...`;
+
+      try {
+        const res = await fetch("/api/question", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ topic, mode: currentMode })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "त्रुटि हुई");
+
+        currentQuiz = data;
+        document.getElementById("questionBox").style.display = "block";
+        document.getElementById("questionText").textContent = data.question;
+
+        const optBox = document.getElementById("optionsBox");
+        optBox.innerHTML = "";
+        ["A", "B", "C", "D"].forEach((key) => {
+          const btn = document.createElement("button");
+          btn.className = "option-btn";
+          btn.textContent = `${key}. ${data.options[key]}`;
+          btn.onclick = () => selectOption(key, btn);
+          optBox.appendChild(btn);
+        });
+        status.textContent = "";
+      } catch (err) {
+        status.textContent = err.message;
+      } finally {
+        genBtn.disabled = false;
+      }
+    }
+
+    function selectOption(chosenKey, clickedBtn) {
+      if (!currentQuiz) return;
+      const buttons = document.querySelectorAll(".option-btn");
+      buttons.forEach((b) => (b.disabled = true));
+
+      const correctKey = currentQuiz.answer;
+      buttons.forEach((b) => {
+        if (b.textContent.startsWith(correctKey + ".")) {
+          b.classList.add("correct");
+        }
+      });
+
+      if (chosenKey !== correctKey) {
+        clickedBtn.classList.add("wrong");
+      }
+
+      const expBox = document.getElementById("explanationBox");
+      const expText = `सही उत्तर: ${correctKey}. ${currentQuiz.options[correctKey]}\nव्याख्या: ${currentQuiz.explanation}`;
+      expBox.innerHTML = expText.replace(/\n/g, "<br>");
+      expBox.style.display = "block";
+      lastAnswerText = expText;
+    }
+
+    function speakQuestion() {
+      if (!currentQuiz) return;
+      const opts = ["A", "B", "C", "D"]
+        .map((k) => `${k}, ${currentQuiz.options[k]}`)
+        .join(". ");
+      speakText(`${currentQuiz.question}. विकल्प हैं: ${opts}`);
+    }
+
+    async function askAI() {
+      const question = document.getElementById("askInput").value.trim();
+      const status = document.getElementById("aStatus");
+      const ansBox = document.getElementById("answerBox");
+      const askBtn = document.getElementById("askBtn");
+
+      askBtn.disabled = true;
+      status.textContent = "जवाब तैयार हो रहा है...";
+
+      try {
+        const res = await fetch("/api/ask", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question, mode: currentMode })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "त्रुटि हुई");
+
+        lastAnswerText = data.answer;
+        ansBox.textContent = data.answer;
+        ansBox.style.display = "block";
+        status.textContent = "";
+      } catch (err) {
+        status.textContent = err.message;
+      } finally {
+        askBtn.disabled = false;
+      }
+    }
+
+    function speakAnswer() {
+      if (lastAnswerText) speakText(lastAnswerText);
+    }
+
+    async function resetHistory() {
+      const res = await fetch("/api/reset", { method: "POST" });
+      const data = await res.json();
+      document.getElementById("qStatus").textContent = data.message || "साफ़ हो गया।";
+    }
+  </script>
+</body>
+</html>
