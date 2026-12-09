@@ -1,10 +1,10 @@
 import os
-import re
+ re
 import json
 from flask import Flask, render_template, request, jsonify, session
 from google import genai
 
-app = Flask(__name__)
+app = Flaskimport(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "gk_kesari_secret_key_2026")
 
 API_KEY = os.environ.get("GEMINI_API_KEY")
