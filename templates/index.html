@@ -1,1 +1,334 @@
+HTML
+
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101827">
+<title>GK Kesari AI</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#0b1220;color:#fff;min-height:100vh}
+.wrap{max-width:760px;margin:auto;padding:18px}
+header{text-align:center;padding:18px 8px 12px}
+.logo{width:76px;height:76px;border-radius:24px;margin:auto auto 10px;background:linear-gradient(135deg,#ff8a00,#f43f5e);display:grid;place-items:center;font-size:38px}
+h1{margin:4px 0;font-size:29px;color:#ffbd59}
+.sub{color:#cbd5e1;font-size:14px}
+.panel{background:#172235;border:1px solid #2c3b52;border-radius:18px;padding:17px;margin:14px 0}
+label{display:block;margin:0 0 8px;color:#dbeafe;font-weight:bold}
+input,select,textarea{width:100%;padding:13px;border-radius:11px;border:1px solid #475569;background:#0d1728;color:white;font-size:16px}
+textarea{min-height:86px;resize:vertical}
+button{border:0;border-radius:12px;padding:13px 15px;font-size:16px;font-weight:bold;cursor:pointer;color:#111827;background:#fbbf24}
+button.secondary{background:#334155;color:#fff}
+button.green{background:#22c55e;color:#052e16}
+button:disabled{opacity:.55;cursor:wait}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+.actions button{flex:1}
+.option{display:flex;align-items:flex-start;gap:10px;text-align:left;width:100%;margin:8px 0;background:#24344c;color:#fff;border:1px solid #40536e}
+.option.selected{border-color:#fbbf24;background:#3a321e}
+.option.correct{border-color:#22c55e;background:#123a2b}
+.option.wrong{border-color:#ef4444;background:#451d27}
+.letter{font-weight:800;color:#fbbf24;min-width:24px}
+.hidden{display:none!important}
+.status{color:#cbd5e1;white-space:pre-wrap;line-height:1.55;margin-top:12px}
+.answer{line-height:1.65;white-space:pre-wrap;color:#e2e8f0}
+footer{text-align:center;color:#64748b;padding:18px;font-size:12px}
+@media(max-width:480px){
+.wrap{padding:12px}
+.panel{padding:14px}
+h1{font-size:25px}
+.actions button{min-width:100%}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+<div class="logo">🤖</div>
+<h1>GK Kesari AI</h1>
+<div class="sub">आपका हिंदी ज्ञान सहायक</div>
+</header>
+
+<section class="panel">
+<label for="mode">विषय चुनें</label>
+<select id="mode">
+<option value="gk">सामान्य ज्ञान</option>
+<option value="history">इतिहास</option>
+<option value="science">विज्ञान</option>
+<option value="geography">भूगोल</option>
+<option value="english">अंग्रेज़ी</option>
+<option value="math">गणित</option>
+</select>
+</section>
+
+<section class="panel">
+<h2>🤔 कोई भी सवाल पूछें</h2>
+<textarea id="userQuestion" placeholder="अपना सवाल यहाँ लिखें..."></textarea>
+
+<div class="actions">
+<button id="askBtn" onclick="askAI()">AI से जवाब लें</button>
+<button class="secondary" onclick="startVoice()">🎙️ बोलकर पूछें</button>
+<button class="secondary" onclick="speakAnswer()">🔊 जवाब सुनें</button>
+</div>
+
+<div id="askStatus" class="status"></div>
+<div id="askAnswer" class="answer"></div>
+</section>
+
+<section class="panel">
+<h2>📚 GK अभ्यास प्रश्न</h2>
+<label for="topic">प्रश्न का विषय (वैकल्पिक)</label>
+<input id="topic" placeholder="जैसे: भारत का संविधान, विज्ञान, हिमाचल प्रदेश">
+
+<div class="actions">
+<button id="newBtn" onclick="newQuestion()">नया प्रश्न</button>
+<button class="secondary" onclick="resetQuestions()">प्रश्न रीसेट करें</button>
+</div>
+
+<div id="quizStatus" class="status"></div>
+
+<div id="quizArea" class="hidden">
+<h3 id="questionText"></h3>
+<div id="options"></div>
+<div id="result" class="status"></div>
+
+<div class="actions">
+<button class="green" onclick="checkAnswer()">उत्तर जाँचें</button>
+<button class="secondary" onclick="newQuestion()">अगला प्रश्न</button>
+</div>
+</div>
+</section>
+
+<footer>GK Kesari AI · सरल हिंदी में सीखें</footer>
+</div>
+
+<script>
+let currentQuestion = null;
+let selectedOption = null;
+let lastAnswerText = "";
+
+function setBusy(id,busy,message){
+const button=document.getElementById(id);
+if(!button)return;
+if(busy){
+button.dataset.oldText=button.textContent;
+button.textContent=message||"प्रतीक्षा करें...";
+button.disabled=true;
+}else{
+button.textContent=button.dataset.oldText||button.textContent;
+button.disabled=false;
+}
+}
+
+async function postJSON(url,payload){
+const response=await fetch(url,{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify(payload)
+});
+let data;
+try{data=await response.json();}
+catch(e){throw new Error("सर्वर से सही जवाब नहीं मिला।");}
+if(!response.ok){
+throw new Error(data.error||"सर्वर त्रुटि "+response.status);
+}
+return data;
+}
+
+async function askAI(){
+const question=document.getElementById("userQuestion").value.trim();
+const status=document.getElementById("askStatus");
+const output=document.getElementById("askAnswer");
+
+if(!question){
+status.textContent="पहले अपना सवाल लिखें या बोलें।";
+return;
+}
+
+status.textContent="Gemini AI जवाब तैयार कर रहा है...";
+output.textContent="";
+setBusy("askBtn",true,"जवाब आ रहा है...");
+
+try{
+const data=await postJSON("/api/ask",{
+question:question,
+mode:document.getElementById("mode").value
+});
+lastAnswerText=data.answer||"";
+output.textContent=lastAnswerText;
+status.textContent="जवाब मिल गया।";
+}catch(error){
+status.textContent="त्रुटि: "+error.message;
+}finally{
+setBusy("askBtn",false);
+}
+}
+
+async function newQuestion(){
+const status=document.getElementById("quizStatus");
+status.textContent="नया प्रश्न तैयार हो रहा है...";
+document.getElementById("quizArea").classList.add("hidden");
+setBusy("newBtn",true,"प्रश्न आ रहा है...");
+
+try{
+const data=await postJSON("/api/question",{
+topic:document.getElementById("topic").value.trim()||"सामान्य ज्ञान",
+mode:document.getElementById("mode").value
+});
+
+currentQuestion=data;
+selectedOption=null;
+
+document.getElementById("questionText").textContent=data.question;
+document.getElementById("result").textContent="";
+
+const options=document.getElementById("options");
+options.innerHTML="";
+
+["A","B","C","D"].forEach(letter=>{
+const button=document.createElement("button");
+button.type="button";
+button.className="option";
+
+const mark=document.createElement("span");
+mark.className="letter";
+mark.textContent=letter+".";
+
+const value=document.createElement("span");
+value.textContent=data.options[letter];
+
+button.append(mark,value);
+
+button.addEventListener("click",()=>{
+selectedOption=letter;
+document.querySelectorAll(".option").forEach(el=>{
+el.classList.remove("selected");
+});
+button.classList.add("selected");
+});
+
+options.appendChild(button);
+});
+
+document.getElementById("quizArea").classList.remove("hidden");
+status.textContent="अपना उत्तर चुनें।";
+
+}catch(error){
+status.textContent="प्रश्न नहीं आया: "+error.message;
+}finally{
+setBusy("newBtn",false);
+}
+}
+
+function checkAnswer(){
+if(!currentQuestion)return;
+
+const result=document.getElementById("result");
+
+if(!selectedOption){
+result.textContent="पहले A, B, C या D में से उत्तर चुनें।";
+return;
+}
+
+const correct=selectedOption===currentQuestion.answer;
+
+document.querySelectorAll(".option").forEach((button,index)=>{
+const letter=["A","B","C","D"][index];
+button.disabled=true;
+
+if(letter===currentQuestion.answer){
+button.classList.add("correct");
+}else if(letter===selectedOption){
+button.classList.add("wrong");
+}
+});
+
+result.textContent=
+(correct?"✅ बिल्कुल सही जवाब!\n":"❌ आपका जवाब सही नहीं है।\n")+
+"सही उत्तर: "+currentQuestion.answer+". "+
+currentQuestion.options[currentQuestion.answer]+
+"\nसमझिए: "+currentQuestion.explanation;
+}
+
+async function resetQuestions(){
+const status=document.getElementById("quizStatus");
+
+try{
+const data=await postJSON("/api/reset",{});
+currentQuestion=null;
+selectedOption=null;
+document.getElementById("quizArea").classList.add("hidden");
+status.textContent=data.message||"रीसेट हो गया।";
+}catch(error){
+status.textContent="रीसेट नहीं हुआ: "+error.message;
+}
+}
+
+function startVoice(){
+const SpeechRecognition=
+window.SpeechRecognition||window.webkitSpeechRecognition;
+
+const status=document.getElementById("askStatus");
+
+if(!SpeechRecognition){
+status.textContent="Chrome ब्राउज़र में आवाज़ की सुविधा इस्तेमाल करें।";
+return;
+}
+
+const recognition=new SpeechRecognition();
+recognition.lang="hi-IN";
+recognition.interimResults=false;
+recognition.maxAlternatives=1;
+
+status.textContent="अब अपना सवाल बोलिए...";
+
+recognition.onresult=event=>{
+document.getElementById("userQuestion").value=
+event.results[0][0].transcript;
+askAI();
+};
+
+recognition.onerror=event=>{
+status.textContent="आवाज़ की समस्या: "+event.error;
+};
+
+recognition.start();
+}
+
+function speakAnswer(){
+const text=lastAnswerText||
+document.getElementById("askAnswer").textContent;
+
+if(!text){
+document.getElementById("askStatus").textContent=
+"पहले AI से जवाब लें।";
+return;
+}
+
+if(!("speechSynthesis" in window)){
+document.getElementById("askStatus").textContent=
+"इस ब्राउज़र में आवाज़ उपलब्ध नहीं है।";
+return;
+}
+
+window.speechSynthesis.cancel();
+
+const utterance=new SpeechSynthesisUtterance(text);
+utterance.lang="hi-IN";
+utterance.rate=0.95;
+
+window.speechSynthesis.speak(utterance);
+}
+
+document.getElementById("userQuestion").addEventListener(
+"keydown",event=>{
+if(event.key==="Enter"&&(event.ctrlKey||event.metaKey)){
+askAI();
+}
+});
+</script>
+</body>
+</html>
 
